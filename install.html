@@ -51,7 +51,7 @@
     <div class="card">
       <span class="tag">EASIEST · RECOMMENDED</span>
       <h2>Option A: Add to Home Screen</h2>
-      <a class="btn" href="https://github.com/AlexBaiCloud/appquest/index.html">Open AppQuest</a>
+      <a class="btn" href="index.html">Open AppQuest</a>
       <ol>
         <li>Tap <b>Open AppQuest</b> above (in Safari).</li>
         <li>Tap the <b>Share</b> button ⬆️ (bottom of the screen).</li>
@@ -63,7 +63,8 @@
     <div class="card">
       <span class="tag alt">ONE-TAP INSTALLER</span>
       <h2>Option B: Install with a profile</h2>
-      <a class="btn ghost" href="AppQuest.mobileconfig">⬇️ Download installer</a>
+      <a class="btn ghost" href="AppQuest.mobileconfig" id="profileLink" data-app-url="https://alexbaicloud.github.io/appquest/index.html">⬇️ Download installer</a>
+      <p class="warn hidden" id="profileMismatch">⚠️ This installer was built for a different web address, so the icon it adds won't open the app. Use <b>Option A</b> instead, or ask the grown-up to run <b>Build iPhone Installer</b> again with this page's address.</p>
       <ol>
         <li>Tap <b>Download installer</b>, then <b>Allow</b>.</li>
         <li>Open <b>Settings</b>. Tap <b>Profile Downloaded</b> near the top. (Or: Settings → General → VPN &amp; Device Management.)</li>
@@ -80,6 +81,12 @@
     const isIOS = /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && "ontouchend" in document);
     if (!isIOS) document.getElementById("notIOS").classList.remove("hidden");
     else if (/CriOS|FxiOS|EdgiOS|GSA\//.test(ua)) document.getElementById("notSafari").classList.remove("hidden");
+    // The profile has the app address built in; warn if it doesn't match where this page is hosted.
+    if (location.protocol === "https:") {
+      const built = document.getElementById("profileLink").dataset.appUrl;
+      const here = new URL("index.html", location.href).href;
+      if (built && built.toLowerCase() !== here.toLowerCase()) document.getElementById("profileMismatch").classList.remove("hidden");
+    }
   </script>
 </body>
 </html>

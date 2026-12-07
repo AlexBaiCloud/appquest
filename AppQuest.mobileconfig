@@ -16,7 +16,7 @@
       <key>Precomposed</key>
       <true/>
       <key>URL</key>
-      <string>https://github.com/AlexBaiCloud/appquest/index.html</string>
+      <string>https://alexbaicloud.github.io/appquest/index.html</string>
       <key>PayloadDisplayName</key>
       <string>AppQuest Academy</string>
       <key>PayloadDescription</key>
@@ -26,7 +26,7 @@
       <key>PayloadType</key>
       <string>com.apple.webClip.managed</string>
       <key>PayloadUUID</key>
-      <string>F54FE443-6FFF-43DA-9A5C-15D1404FD961</string>
+      <string>8A224580-5D3A-4F8C-81B3-60ACDDDAA2A7</string>
       <key>PayloadVersion</key>
       <integer>1</integer>
     </dict>
@@ -44,7 +44,7 @@
   <key>PayloadType</key>
   <string>Configuration</string>
   <key>PayloadUUID</key>
-  <string>425F5CA7-680C-4426-A4C5-1F51E29B9916</string>
+  <string>B12E3AA8-218D-4C43-A459-C50A1B715DB0</string>
   <key>PayloadVersion</key>
   <integer>1</integer>
 </dict>
