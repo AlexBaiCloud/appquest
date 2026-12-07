@@ -266,6 +266,12 @@ select, input[type=number], input[type=text] { font: inherit; }
 header { padding-top: calc(10px + env(safe-area-inset-top)); }
 main { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
 
+/* Personalisation */
+.hello { font-weight: 900; font-size: 1.3rem; color: var(--yellow); margin-bottom: 4px; }
+.name-field { display: flex; flex-direction: column; gap: 4px; font-weight: 800; font-size: .9rem; text-align: left; margin: 8px 0; flex: 1 1 160px; }
+.name-field input { font-size: 16px; padding: 10px 12px; border-radius: 12px; border: 0; color: #111; }
+.name-card .row { align-items: flex-end; }
+
 /* Voice settings */
 .voice-row { display: flex; gap: 10px; align-items: center; background: rgba(0, 0, 0, .2); border-radius: 14px; padding: 10px; margin: 8px 0; }
 .voice-row .vr-ic { font-size: 2rem; }

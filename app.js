@@ -8,6 +8,7 @@ const LEVELS = ["Rookie Dreamer", "Idea Spark", "Code Cadet", "Bug Hunter", "Pix
 const fresh = () => ({
   xp: 0, coins: 0, completed: [], steps: {}, quiz: {}, watched: [], badges: [], ideas: [], demos: [],
   best: 0, trees: 0, streak: 0, lastDay: null, dailyDone: null, sound: true, voice: true, voiceOnce: true, voiceMap: {}, moneyUsed: false,
+  name: "", nick: "", nameAsked: false,
 });
 function load() {
   try {
@@ -21,6 +22,11 @@ function load() {
 }
 let state = load();
 function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* storage unavailable */ } }
+
+// Personalisation: the player's name is typed in once and stored only on this device (never in the public files).
+const nickOf = () => (state.nick || state.name || "").trim() || "mate";
+const nameOf = () => (state.name || state.nick || "").trim() || "mate";
+const P = (t) => String(t).replace(/\{nick\}/g, nickOf()).replace(/\{name\}/g, nameOf());
 
 const escapeHTML = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -46,6 +52,15 @@ function sfx(kind) {
 const AU_FEMALE = /\b(natasha|karen|catherine|hayley|annette|carly|elsie|freya|joanne|kim|tina|matilda|isla|olivia)\b/i;
 const AU_MALE = /\b(william|lee|james|gordon|darren|duncan|ken|neil|tim|jack|russell)\b/i;
 const hasTTS = "speechSynthesis" in window;
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes("Macintosh") && "ontouchend" in document);
+// Special choice meaning "don't pick a voice; use the one set in the device's speech settings".
+const DEVICE_VOICE = "__device__";
+// iPhone defaults to the phone's own voice (Settings → Accessibility → Spoken Content):
+// it's always installed, whereas a voice listed by the browser may not be downloaded and can play silently.
+const usesDeviceVoice = (who) => {
+  const chosen = state.voiceMap && state.voiceMap[who];
+  return chosen === DEVICE_VOICE || (IS_IOS && !chosen);
+};
 let allVoices = [];
 function loadVoices() { if (hasTTS) allVoices = speechSynthesis.getVoices(); }
 if (hasTTS) { loadVoices(); speechSynthesis.addEventListener("voiceschanged", loadVoices); }
@@ -54,6 +69,7 @@ const isAussie = (v) => /^en[-_]au/i.test(v.lang) || /australia/i.test(v.name);
 const voiceScore = (v) => (/natural|neural/i.test(v.name) ? 40 : 0) + (/premium/i.test(v.name) ? 35 : 0) + (/enhanced/i.test(v.name) ? 30 : 0) + (/online/i.test(v.name) ? 10 : 0) + (/compact|eloquence/i.test(v.name) ? -20 : 0);
 const aussieVoices = () => allVoices.filter(isAussie).sort((a, b) => voiceScore(b) - voiceScore(a));
 function voiceFor(who) {
+  if (usesDeviceVoice(who)) return null;
   const chosen = state.voiceMap && state.voiceMap[who];
   if (chosen) { const v = allVoices.find((x) => x.name === chosen); if (v) return v; }
   const au = aussieVoices();
@@ -69,9 +85,9 @@ function voiceFor(who) {
 const cleanForSpeech = (text) => text.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, "").replace(/\s+/g, " ").trim();
 // Resolves when the line has finished (or immediately if voices are off/unavailable).
 function makeUtterance(text, who) {
-  const c = CHARS[who], u = new SpeechSynthesisUtterance(cleanForSpeech(text));
+  const c = CHARS[who], u = new SpeechSynthesisUtterance(cleanForSpeech(P(text)));
   const v = voiceFor(who);
-  if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-AU";
+  if (v) { u.voice = v; u.lang = v.lang; } else if (!usesDeviceVoice(who)) u.lang = "en-AU";
   u.pitch = c.pitch; u.rate = c.rate;
   return u;
 }
@@ -98,7 +114,7 @@ function speakLine(text, who) {
 }
 function voiceHelp() {
   const ua = navigator.userAgent;
-  if (/iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && "ontouchend" in document)) return "On iPhone: Settings → Accessibility → Spoken Content → Voices → English → choose <b>Karen</b> or <b>Lee</b> (Australia) and download the <b>Enhanced</b> or <b>Premium</b> version for the smoothest sound.";
+  if (IS_IOS) return "To change the iPhone voice: Settings → Accessibility → Spoken Content → Voices → English → choose <b>Karen</b> or <b>Lee</b> (Australia) and download the <b>Enhanced</b> or <b>Premium</b> version. AppQuest uses it automatically.";
   if (/Android/.test(ua)) return "On Android: Settings → Text-to-speech → Google → Install voice data → <b>English (Australia)</b>.";
   if (/Edg\//.test(ua)) return "You're using Microsoft Edge, which has smooth natural Aussie voices (Natasha, William) while online.";
   if (/Windows/.test(ua)) return "Smoothest option: open AppQuest in <b>Microsoft Edge</b> for natural Aussie voices (Natasha, William). Or: Windows Settings → Time &amp; language → Speech → Add voices → <b>English (Australia)</b>.";
@@ -110,27 +126,33 @@ function openVoiceSettings() {
   loadVoices();
   const au = aussieVoices(), others = allVoices.filter((v) => /^en/i.test(v.lang) && !isAussie(v));
   const opt = (v, sel) => `<option value="${escapeHTML(v.name)}" ${sel ? "selected" : ""}>${isAussie(v) ? "🇦🇺 " : ""}${escapeHTML(v.name)}</option>`;
+  const sys = allVoices.find((v) => v.default);
+  const deviceLabel = `📱 ${IS_IOS ? "iPhone" : "Device"} default voice${sys ? ` (${sys.name})` : ""}`;
   const rows = Object.entries(CHARS).map(([who, c]) => {
-    const cur = voiceFor(who);
-    const options = [...au, ...others].map((v) => opt(v, cur && v.name === cur.name)).join("");
+    const cur = voiceFor(who), useDevice = usesDeviceVoice(who);
+    const options = `<option value="${DEVICE_VOICE}" ${useDevice ? "selected" : ""}>${escapeHTML(deviceLabel)}</option>` +
+      [...au, ...others].map((v) => opt(v, !useDevice && cur && v.name === cur.name)).join("");
     return `<div class="voice-row"><span class="vr-ic">${c.emoji}</span><div style="flex:1;text-align:left"><b>${escapeHTML(c.name.split(" · ")[0])}</b>
-      <select data-who="${who}" aria-label="Voice for ${escapeHTML(c.name)}">${options || "<option>No English voices found</option>"}</select></div>
+      <select data-who="${who}" aria-label="Voice for ${escapeHTML(c.name)}">${options}</select></div>
       <button class="btn small alt" data-test="${who}" aria-label="Test ${escapeHTML(c.name)}">▶</button></div>`;
   }).join("");
+  const status = IS_IOS
+    ? `<p class="muted">Using your iPhone's own voice by default (Settings → Accessibility → Spoken Content). ${au.length ? `You can also pick one of ${au.length} Aussie voice${au.length > 1 ? "s" : ""} 🇦🇺 below.` : ""}</p>`
+    : au.length ? `<p class="muted">Found ${au.length} Aussie voice${au.length > 1 ? "s" : ""} on this device 🇦🇺</p>` : `<p class="voice-warn">No Australian voice found on this device yet, so a different English voice is used.</p>`;
   modal(`<span class="big">🎙️</span><h2>Aussie voices</h2>
     <label class="voice-on"><input type="checkbox" data-on ${state.voice ? "checked" : ""}> Characters talk out loud</label>
-    ${au.length ? `<p class="muted">Found ${au.length} Aussie voice${au.length > 1 ? "s" : ""} on this device 🇦🇺</p>` : `<p class="voice-warn">No Australian voice found on this device yet, so a different English voice is used.</p>`}
+    ${status}
     ${rows}
     <p class="muted" style="font-size:.85rem">💡 ${voiceHelp()}</p>
-    <div class="row" style="justify-content:center"><button class="btn ghost small" data-reset>Auto-pick best</button><button class="btn" data-close>Done</button></div>`,
+    <div class="row" style="justify-content:center"><button class="btn ghost small" data-reset>${IS_IOS ? "Use iPhone voice" : "Auto-pick best"}</button><button class="btn" data-close>Done</button></div>`,
   (m) => {
     $("[data-on]", m).onchange = (e) => { state.voice = e.target.checked; save(); renderHUD(); };
     $$("select[data-who]", m).forEach((s) => (s.onchange = () => { state.voiceMap = { ...(state.voiceMap || {}), [s.dataset.who]: s.value }; save(); speakLine(CHARS[s.dataset.who].sample, s.dataset.who); }));
     $$("[data-test]", m).forEach((b) => (b.onclick = () => { const was = state.voice; state.voice = true; speakLine(CHARS[b.dataset.test].sample, b.dataset.test); state.voice = was; }));
     $("[data-reset]", m).onclick = () => {
       state.voiceMap = {}; save();
-      $$("select[data-who]", m).forEach((s) => { const v = voiceFor(s.dataset.who); if (v) s.value = v.name; });
-      toast("🇦🇺 Best Aussie voices picked!");
+      $$("select[data-who]", m).forEach((s) => { const v = voiceFor(s.dataset.who); s.value = v ? v.name : DEVICE_VOICE; });
+      toast(IS_IOS ? "📱 Using your iPhone's voice!" : "🇦🇺 Best Aussie voices picked!");
     };
   });
 }
@@ -184,7 +206,7 @@ function addXP(n, why) {
   if (level() > before) {
     setTimeout(() => {
       confetti(); sfx("level");
-      modal(`<span class="big">🆙</span><h2>LEVEL ${level()}!</h2><p>You're now a <b>${LEVELS[level() - 1]}</b>.</p><p class="muted">Keep going. Your App Store debut is getting closer!</p><button class="btn" data-close>Let's gooo! 🚀</button>`);
+      modal(`<span class="big">🆙</span><h2>LEVEL ${level()}, ${escapeHTML(nickOf())}!</h2><p>You're now a <b>${LEVELS[level() - 1]}</b>.</p><p class="muted">Keep going, ${escapeHTML(nameOf())}. Your App Store debut is getting closer!</p><button class="btn" data-close>Let's gooo! 🚀</button>`);
     }, 500);
   }
 }
@@ -264,12 +286,13 @@ function renderMap() {
   $("#mapProgress").textContent = `${done}/${MISSIONS.length} missions complete`;
   $("#continueBtn").textContent = done === MISSIONS.length ? "🏆 Replay a mission" : done ? `▶ Continue: Mission ${cur + 1}` : "▶ Start Mission 1";
   const tips = [
-    "Kip: Small app + finished = WIN! 🐨",
-    `Kip: ${MISSIONS.length - done} missions to App Store glory!`,
-    "Byte: Ask me 'why?' as many times as you like 🤖",
-    "Ruby: I built my first app in one afternoon! 🦘",
+    "Kip: Small app + finished = WIN, {nick}! 🐨",
+    `Kip: ${MISSIONS.length - done} missions to App Store glory, {nick}!`,
+    "Byte: Ask me 'why?' as many times as you like, {nick} 🤖",
+    "Ruby: You've got this, {name}! 🦘",
   ];
-  $("#heroTip").textContent = tips[done % tips.length];
+  $("#heroTip").textContent = P(tips[done % tips.length]);
+  $("#hello").textContent = P(done ? "Welcome back, {nick}! 👋" : "G'day, {nick}! 👋");
 }
 
 function renderDaily() {
@@ -311,7 +334,7 @@ class Story {
   clearTimers() { this.timers.forEach(clearTimeout); this.timers.forEach(clearInterval); this.timers = []; }
   clear() { this.session = null; clearTimeout(this.watch); this.clearTimers(); stopSpeech(); }
   estimate(s) {
-    return this.voicedNow ? Math.max(3000, (cleanForSpeech(s.say).length * 66) / CHARS[s.who].rate) : Math.max(3800, s.say.length * 62);
+    return this.voicedNow ? Math.max(3000, (cleanForSpeech(P(s.say)).length * 66) / CHARS[s.who].rate) : Math.max(3800, P(s.say).length * 62);
   }
   // Draws scene i. animate=true types the text out; returns the scene's expected duration.
   render(i, animate) {
@@ -332,13 +355,14 @@ class Story {
       seg.className = k < i ? "on" : k === i && this.playing && animate ? "now" : "";
       if (k === i) seg.style.animationDuration = dur + "ms";
     });
-    if (!animate) { bubble.textContent = s.say; actor.classList.remove("talk"); return dur; }
+    const say = P(s.say);
+    if (!animate) { bubble.textContent = say; actor.classList.remove("talk"); return dur; }
     bubble.textContent = ""; actor.classList.add("talk");
     let n = 0;
-    const step = Math.max(1, Math.round(s.say.length / (dur / 40)));
+    const step = Math.max(1, Math.round(say.length / (dur / 40)));
     const tw = setInterval(() => {
-      n += step; bubble.innerHTML = escapeHTML(s.say.slice(0, n)) + '<span class="cursor"></span>';
-      if (n >= s.say.length) { clearInterval(tw); bubble.textContent = s.say; if (!this.voicedNow) actor.classList.remove("talk"); }
+      n += step; bubble.innerHTML = escapeHTML(say.slice(0, n)) + '<span class="cursor"></span>';
+      if (n >= say.length) { clearInterval(tw); bubble.textContent = say; if (!this.voicedNow) actor.classList.remove("talk"); }
     }, 40);
     this.timers.push(tw);
     return dur;
@@ -465,7 +489,7 @@ function openLesson(i) {
         <div class="card quiz"><div class="section-title">🧠 Boss question <span class="muted" style="font-size:.9rem">(+50 XP)</span></div>
           <p><b>${m.quiz.q}</b></p>${m.quiz.options.map((o, k) => `<button class="opt" data-opt="${k}">${String.fromCharCode(65 + k)}. ${o}</button>`).join("")}
           <div class="feedback" data-fb aria-live="polite"></div></div>
-        <div class="teaser"><b>🔮 Coming up:</b> ${m.teaser}</div>
+        <div class="teaser"><b>🔮 Coming up:</b> ${escapeHTML(P(m.teaser))}</div>
         <div class="row"><button class="btn" data-complete>🏁 Complete mission (+150 XP)</button><span class="muted" data-req></span></div>
       </div>
     </div>`;
@@ -493,14 +517,14 @@ function openLesson(i) {
   $("[data-copyprompt]", ov).onclick = () => copyText(m.prompt, "Prompt");
 
   const fb = $("[data-fb]", ov);
-  const markRight = () => { $$("[data-opt]", ov)[m.quiz.answer].classList.add("right"); fb.textContent = "✅ Correct! " + m.quiz.explain; };
+  const markRight = () => { $$("[data-opt]", ov)[m.quiz.answer].classList.add("right"); fb.textContent = P("✅ Correct, {nick}! ") + m.quiz.explain; };
   if (state.quiz[m.id]) markRight();
   $$("[data-opt]", ov).forEach((b) => (b.onclick = () => {
     if (state.quiz[m.id]) return;
     if (+b.dataset.opt === m.quiz.answer) {
       state.quiz[m.id] = true; save(); markRight(); addXP(50, "boss question"); confetti(); checkReady();
     } else {
-      b.classList.add("wrong"); sfx("bad"); fb.textContent = "❌ Not quite. Think about it and try again! 🤔";
+      b.classList.add("wrong"); sfx("bad"); fb.textContent = P("❌ Not quite, {nick}. Think about it and have another go! 🤔");
       setTimeout(() => b.classList.remove("wrong"), 600);
     }
   }));
@@ -527,7 +551,7 @@ function openLesson(i) {
 
 function openChest(i, closeLesson) {
   const next = MISSIONS[i + 1];
-  modal(`<span class="big">🎉</span><h2>Mission complete!</h2><p>Tap the mystery chest for your reward:</p>
+  modal(`<span class="big">🎉</span><h2>Mission complete, ${escapeHTML(nickOf())}!</h2><p>Tap the mystery chest for your reward:</p>
     <button class="chest" data-chest aria-label="Open mystery chest"><span>🎁</span></button><div data-loot style="min-height:60px"></div>
     <div class="row" style="justify-content:center">${next ? `<button class="btn" data-next>Start Mission ${i + 2}: ${next.title} ➜</button>` : `<button class="btn" data-spin>🎰 Spin an idea for App #2</button>`}<button class="btn ghost" data-close>Back to map</button></div>`,
   (m, close) => {
@@ -642,6 +666,31 @@ function renderTrophies() {
   $("#stM").textContent = `${state.completed.length}/${MISSIONS.length}`;
   $("#stB").textContent = `${state.badges.length}/${BADGES.length}`;
   $("#stBest").textContent = state.best;
+  $("#trophyTitle").textContent = state.name || state.nick ? `🏆 ${nickOf()}'s Trophy Room` : "🏆 Trophy Room";
+  $("#nameIn").value = state.name || "";
+  $("#nickIn").value = state.nick || "";
+}
+
+// Asks for the player's name (stored only on this device). Used on first launch and from the Trophy Room.
+function askName(first) {
+  modal(`<span class="big">🐨</span><h2>${first ? "G'day! What's your name?" : "Change your name"}</h2>
+    <p>${first ? "I'm <b>Kip</b>. With <b>Byte</b> 🤖 and <b>Ruby Roo</b> 🦘, we'll take you from zero to the <b>App Store</b> in 10 missions, using just your <b>iPhone</b> 📱." : "Kip, Byte and Ruby will call you this."}</p>
+    <label class="name-field">Your name<input data-name maxlength="20" autocomplete="given-name" placeholder="e.g. Alex" value="${escapeHTML(state.name || "")}"></label>
+    <label class="name-field">What should we call you? (nickname)<input data-nick maxlength="20" placeholder="e.g. Al" value="${escapeHTML(state.nick || "")}"></label>
+    <p class="muted" style="font-size:.8rem">🔐 Only saved on this device. It's never sent anywhere.</p>
+    <button class="btn" data-save>Let's build! 🚀</button>`,
+  (m, close) => {
+    const done = () => {
+      state.name = $("[data-name]", m).value.trim().slice(0, 20);
+      state.nick = $("[data-nick]", m).value.trim().slice(0, 20);
+      state.nameAsked = true; save();
+      close(); renderMap(); renderTrophies();
+      if (state.name || state.nick) toast(P("👋 Nice to meet you, {nick}!"));
+    };
+    $("[data-save]", m).onclick = done;
+    $$("input", m).forEach((i) => (i.onkeydown = (e) => { if (e.key === "Enter") done(); }));
+    setTimeout(() => $("[data-name]", m).focus(), 50);
+  });
 }
 
 /* ---------- Install (PWA) ---------- */
@@ -702,9 +751,16 @@ function init() {
     if (!confirm("Reset ALL progress, XP and badges?")) return;
     localStorage.removeItem(STORE); state = fresh(); save(); location.reload();
   };
-  if (!localStorage.getItem(STORE + "-welcomed")) {
+  $("#nameForm").onsubmit = (e) => {
+    e.preventDefault();
+    state.name = $("#nameIn").value.trim().slice(0, 20);
+    state.nick = $("#nickIn").value.trim().slice(0, 20);
+    state.nameAsked = true; save();
+    renderMap(); renderTrophies(); toast(P("✅ Saved! Hi {nick}!"));
+  };
+  if (!state.nameAsked && !state.name) {
     localStorage.setItem(STORE + "-welcomed", "1");
-    modal(`<span class="big">🐨</span><h2>G'day, future app maker!</h2><p>I'm <b>Kip</b>. With <b>Byte</b> 🤖 (your AI sidekick) and <b>Ruby Roo</b> 🦘, we'll go from zero to the <b>App Store</b> in 10 missions, using just your <b>iPhone</b> 📱.</p><p class="muted">Earn XP, unlock badges, play demo apps, and build streaks. Ready?</p><button class="btn" data-close>Let's build! 🚀</button>`);
+    askName(true);
   }
 }
 document.addEventListener("DOMContentLoaded", init);

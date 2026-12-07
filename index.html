@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
   <header>
@@ -43,6 +43,7 @@
     <section id="quest">
       <div class="hero">
         <div>
+          <div class="hello" id="hello"></div>
           <h1>Build your first iPhone app, <i>on your iPhone</i>, with AI, and put it on the App Store 🚀</h1>
           <p>No Mac needed. 10 bite-sized missions, cartoon lessons, real Apple videos, playable sample apps, and an AI sidekick that builds the app <i>with</i> you. No coding experience needed.</p>
           <div class="row">
@@ -179,7 +180,7 @@
 
     <!-- Trophies -->
     <section id="trophies" class="hidden">
-      <h2>🏆 Trophy Room</h2>
+      <h2 id="trophyTitle">🏆 Trophy Room</h2>
       <div class="stats">
         <div class="stat"><b id="stXP">0</b>XP</div>
         <div class="stat"><b id="stM">0/10</b>Missions</div>
@@ -188,6 +189,15 @@
       </div>
       <h3 style="margin-top:22px">Badges</h3>
       <div class="badges" id="badgeGrid"></div>
+      <form class="card name-card" id="nameForm" style="margin-top:22px">
+        <h3 style="margin-top:0">👤 Your name</h3>
+        <div class="row">
+          <label class="name-field">Name<input id="nameIn" maxlength="20" placeholder="e.g. Alex" autocomplete="given-name"></label>
+          <label class="name-field">Nickname<input id="nickIn" maxlength="20" placeholder="e.g. Al"></label>
+          <button class="btn small" type="submit">Save</button>
+        </div>
+        <p class="muted" style="margin:6px 0 0;font-size:.85rem">Kip, Byte and Ruby use this in every lesson. 🔐 Saved only on this device.</p>
+      </form>
       <p style="margin-top:24px"><button class="btn ghost small" id="resetBtn">↺ Reset progress</button></p>
     </section>
   </main>
@@ -203,8 +213,8 @@
   <div id="toasts" aria-live="polite"></div>
   <canvas id="confetti" aria-hidden="true"></canvas>
 
-  <script src="data.js?v=5"></script>
-  <script src="demos.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="data.js?v=7"></script>
+  <script src="demos.js?v=7"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

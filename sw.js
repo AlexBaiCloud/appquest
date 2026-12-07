@@ -1,6 +1,6 @@
 // Offline support: cache the app shell so AppQuest works without internet once installed.
 // Bump VERSION whenever app files change so devices pick up the update.
-const VERSION = "appquest-v5";
+const VERSION = "appquest-v7";
 const FILES = [
   "./",
   "./index.html",
