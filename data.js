@@ -1,8 +1,9 @@
 // Content for AppQuest Academy (iPhone-first edition). Swift code uses String.raw so "\(...)" survives.
+// voice: which kind of Australian voice to prefer; pitch/rate kept near 1.0 so speech sounds natural.
 const CHARS = {
-  kip: { emoji: "🐨", name: "Kip the Koala · Mentor", pitch: 1.0 },
-  byte: { emoji: "🤖", name: "Byte · AI Sidekick", pitch: 1.5 },
-  roo: { emoji: "🦘", name: "Ruby Roo · Young Creator", pitch: 1.25 },
+  kip: { emoji: "🐨", name: "Kip the Koala · Mentor", voice: "male", pitch: 0.95, rate: 0.96, sample: "G'day, mate! I'm Kip. Let's build your first app together." },
+  byte: { emoji: "🤖", name: "Byte · AI Sidekick", voice: "alt", pitch: 1.12, rate: 1.04, sample: "Beep boop! I'm Byte, your AI sidekick. Tell me your idea!" },
+  roo: { emoji: "🦘", name: "Ruby Roo · Young Creator", voice: "female", pitch: 1.06, rate: 1.0, sample: "Hiya! I'm Ruby Roo. Building apps is heaps of fun!" },
 };
 
 const MISSIONS = [

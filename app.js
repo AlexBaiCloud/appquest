@@ -7,10 +7,15 @@ const LEVELS = ["Rookie Dreamer", "Idea Spark", "Code Cadet", "Bug Hunter", "Pix
 
 const fresh = () => ({
   xp: 0, coins: 0, completed: [], steps: {}, quiz: {}, watched: [], badges: [], ideas: [], demos: [],
-  best: 0, trees: 0, streak: 0, lastDay: null, dailyDone: null, sound: true, voice: false, moneyUsed: false,
+  best: 0, trees: 0, streak: 0, lastDay: null, dailyDone: null, sound: true, voice: true, voiceV2: true, voiceMap: {}, moneyUsed: false,
 });
 function load() {
-  try { return { ...fresh(), ...JSON.parse(localStorage.getItem(STORE) || "{}") }; } catch { return fresh(); }
+  try {
+    const s = { ...fresh(), ...JSON.parse(localStorage.getItem(STORE) || "{}") };
+    // Aussie voices were added later: switch them on once for existing players.
+    if (!s.voiceV2) { s.voice = true; s.voiceV2 = true; }
+    return s;
+  } catch { return fresh(); }
 }
 let state = load();
 function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* storage unavailable */ } }
@@ -33,6 +38,86 @@ function sfx(kind) {
       o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.2);
     });
   } catch { /* audio unsupported */ }
+}
+
+/* ---------- Aussie voices (device text-to-speech) ---------- */
+const AU_FEMALE = /\b(natasha|karen|catherine|hayley|annette|carly|elsie|freya|joanne|kim|tina|matilda|isla|olivia)\b/i;
+const AU_MALE = /\b(william|lee|james|gordon|darren|duncan|ken|neil|tim|jack|russell)\b/i;
+const hasTTS = "speechSynthesis" in window;
+let allVoices = [];
+function loadVoices() { if (hasTTS) allVoices = speechSynthesis.getVoices(); }
+if (hasTTS) { loadVoices(); speechSynthesis.addEventListener("voiceschanged", loadVoices); }
+const isAussie = (v) => /^en[-_]au/i.test(v.lang) || /australia/i.test(v.name);
+// Higher score = smoother voice (neural/premium voices sound far more natural than compact ones).
+const voiceScore = (v) => (/natural|neural/i.test(v.name) ? 40 : 0) + (/premium/i.test(v.name) ? 35 : 0) + (/enhanced/i.test(v.name) ? 30 : 0) + (/online/i.test(v.name) ? 10 : 0) + (/compact|eloquence/i.test(v.name) ? -20 : 0);
+const aussieVoices = () => allVoices.filter(isAussie).sort((a, b) => voiceScore(b) - voiceScore(a));
+function voiceFor(who) {
+  const chosen = state.voiceMap && state.voiceMap[who];
+  if (chosen) { const v = allVoices.find((x) => x.name === chosen); if (v) return v; }
+  const au = aussieVoices();
+  if (!au.length) return allVoices.find((v) => /^en[-_]gb/i.test(v.lang)) || allVoices.find((v) => /^en/i.test(v.lang)) || null;
+  const male = au.filter((v) => AU_MALE.test(v.name)), female = au.filter((v) => AU_FEMALE.test(v.name) && !AU_MALE.test(v.name));
+  const kind = CHARS[who].voice;
+  if (kind === "male") return male[0] || au[0];
+  if (kind === "female") return female[0] || au[0];
+  // Byte gets a different Aussie voice from Kip and Ruby when the device has one.
+  const used = [male[0], female[0]];
+  return au.find((v) => !used.includes(v)) || male[0] || au[0];
+}
+const cleanForSpeech = (text) => text.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, "").replace(/\s+/g, " ").trim();
+// Resolves when the line has finished (or immediately if voices are off/unavailable).
+function speakLine(text, who) {
+  return new Promise((resolve) => {
+    if (!state.voice || !hasTTS) return resolve(false);
+    const c = CHARS[who], u = new SpeechSynthesisUtterance(cleanForSpeech(text));
+    const v = voiceFor(who);
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-AU";
+    u.pitch = c.pitch; u.rate = c.rate;
+    let done = false;
+    const finish = (ok) => { if (!done) { done = true; resolve(ok); } };
+    u.onend = () => finish(true);
+    u.onerror = () => finish(false);
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  });
+}
+function voiceHelp() {
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && "ontouchend" in document)) return "On iPhone: Settings → Accessibility → Spoken Content → Voices → English → choose <b>Karen</b> or <b>Lee</b> (Australia) and download the <b>Enhanced</b> or <b>Premium</b> version for the smoothest sound.";
+  if (/Android/.test(ua)) return "On Android: Settings → Text-to-speech → Google → Install voice data → <b>English (Australia)</b>.";
+  if (/Edg\//.test(ua)) return "You're using Microsoft Edge, which has smooth natural Aussie voices (Natasha, William) while online.";
+  if (/Windows/.test(ua)) return "Smoothest option: open AppQuest in <b>Microsoft Edge</b> for natural Aussie voices (Natasha, William). Or: Windows Settings → Time &amp; language → Speech → Add voices → <b>English (Australia)</b>.";
+  if (/Macintosh/.test(ua)) return "On Mac: System Settings → Accessibility → Spoken Content → System voice → Manage Voices → <b>English (Australia)</b> → Karen or Lee (Premium).";
+  return "Install an English (Australia) voice in your device's speech settings.";
+}
+function openVoiceSettings() {
+  if (!hasTTS) return toast("Voices aren't supported in this browser 😢");
+  loadVoices();
+  const au = aussieVoices(), others = allVoices.filter((v) => /^en/i.test(v.lang) && !isAussie(v));
+  const opt = (v, sel) => `<option value="${escapeHTML(v.name)}" ${sel ? "selected" : ""}>${isAussie(v) ? "🇦🇺 " : ""}${escapeHTML(v.name)}</option>`;
+  const rows = Object.entries(CHARS).map(([who, c]) => {
+    const cur = voiceFor(who);
+    const options = [...au, ...others].map((v) => opt(v, cur && v.name === cur.name)).join("");
+    return `<div class="voice-row"><span class="vr-ic">${c.emoji}</span><div style="flex:1;text-align:left"><b>${escapeHTML(c.name.split(" · ")[0])}</b>
+      <select data-who="${who}" aria-label="Voice for ${escapeHTML(c.name)}">${options || "<option>No English voices found</option>"}</select></div>
+      <button class="btn small alt" data-test="${who}" aria-label="Test ${escapeHTML(c.name)}">▶</button></div>`;
+  }).join("");
+  modal(`<span class="big">🎙️</span><h2>Aussie voices</h2>
+    <label class="voice-on"><input type="checkbox" data-on ${state.voice ? "checked" : ""}> Characters talk out loud</label>
+    ${au.length ? `<p class="muted">Found ${au.length} Aussie voice${au.length > 1 ? "s" : ""} on this device 🇦🇺</p>` : `<p class="voice-warn">No Australian voice found on this device yet, so a different English voice is used.</p>`}
+    ${rows}
+    <p class="muted" style="font-size:.85rem">💡 ${voiceHelp()}</p>
+    <div class="row" style="justify-content:center"><button class="btn ghost small" data-reset>Auto-pick best</button><button class="btn" data-close>Done</button></div>`,
+  (m) => {
+    $("[data-on]", m).onchange = (e) => { state.voice = e.target.checked; save(); renderHUD(); };
+    $$("select[data-who]", m).forEach((s) => (s.onchange = () => { state.voiceMap = { ...(state.voiceMap || {}), [s.dataset.who]: s.value }; save(); speakLine(CHARS[s.dataset.who].sample, s.dataset.who); }));
+    $$("[data-test]", m).forEach((b) => (b.onclick = () => { const was = state.voice; state.voice = true; speakLine(CHARS[b.dataset.test].sample, b.dataset.test); state.voice = was; }));
+    $("[data-reset]", m).onclick = () => {
+      state.voiceMap = {}; save();
+      $$("select[data-who]", m).forEach((s) => { const v = voiceFor(s.dataset.who); if (v) s.value = v.name; });
+      toast("🇦🇺 Best Aussie voices picked!");
+    };
+  });
 }
 
 /* ---------- Toasts, modal, confetti ---------- */
@@ -198,15 +283,17 @@ class Story {
           <button data-next aria-label="Next scene">⏭</button>
           <div class="segs">${scenes.map(() => "<i></i>").join("")}</div>
           <span class="muted" data-count></span>
+          <button data-voices aria-label="Voice settings" title="Aussie voices">🎙️</button>
         </div>
       </div>`;
     this.q = (s) => $(s, root);
+    this.q("[data-voices]").onclick = () => { this.pause(); openVoiceSettings(); };
     this.q("[data-play]").onclick = () => (this.playing ? this.pause() : this.play());
     this.q("[data-next]").onclick = () => { sfx("click"); this.next(); };
     this.q("[data-prev]").onclick = () => { sfx("click"); this.show(Math.max(0, this.i - 1)); };
     this.show(0, true);
   }
-  clear() { this.timers.forEach(clearTimeout); this.timers.forEach(clearInterval); this.timers = []; if ("speechSynthesis" in window) speechSynthesis.cancel(); }
+  clear() { this.token = null; this.timers.forEach(clearTimeout); this.timers.forEach(clearInterval); this.timers = []; if (hasTTS) speechSynthesis.cancel(); }
   show(i, still) {
     this.clear(); this.i = i;
     const s = this.scenes[i], c = CHARS[s.who];
@@ -220,30 +307,35 @@ class Story {
       d.style.left = 40 + ((k * 23 + i * 11) % 52) + "%"; d.style.bottom = 8 + ((k * 17) % 30) + "%"; d.style.animationDelay = k * 0.4 + "s";
       props.appendChild(d);
     });
-    const dur = Math.max(3800, s.say.length * 62);
+    const voiced = state.voice && hasTTS;
+    // Estimated speaking time keeps the progress bar roughly in step with the voice.
+    const dur = voiced ? Math.max(3000, (cleanForSpeech(s.say).length * 66) / c.rate) : Math.max(3800, s.say.length * 62);
     $$(".segs i", this.root).forEach((seg, k) => {
       seg.className = k < i ? "on" : k === i && this.playing ? "now" : "";
       if (k === i && this.playing) seg.style.animationDuration = dur + "ms";
     });
     if (still) { bubble.textContent = s.say; return; }
-    // typewriter
+    // typewriter, paced to roughly match the voice
     bubble.textContent = ""; actor.classList.add("talk");
     let n = 0;
+    const step = voiced ? Math.max(1, Math.round(s.say.length / (dur / 40))) : 2;
     const tw = setInterval(() => {
-      n += 2; bubble.innerHTML = escapeHTML(s.say.slice(0, n)) + '<span class="cursor"></span>';
-      if (n >= s.say.length) { clearInterval(tw); bubble.textContent = s.say; actor.classList.remove("talk"); }
-    }, 28);
+      n += step; bubble.innerHTML = escapeHTML(s.say.slice(0, n)) + '<span class="cursor"></span>';
+      if (n >= s.say.length) { clearInterval(tw); bubble.textContent = s.say; if (!voiced) actor.classList.remove("talk"); }
+    }, 40);
     this.timers.push(tw);
-    this.speak(s.say, c.pitch);
-    if (this.playing) this.timers.push(setTimeout(() => this.next(), dur));
-  }
-  speak(text, pitch) {
-    if (!state.voice || !("speechSynthesis" in window)) return;
-    const u = new SpeechSynthesisUtterance(text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ""));
-    const voices = speechSynthesis.getVoices();
-    u.voice = voices.find((v) => v.lang === "en-AU") || voices.find((v) => v.lang.startsWith("en")) || null;
-    u.pitch = pitch; u.rate = 1.03;
-    speechSynthesis.speak(u);
+    const token = (this.token = {});
+    const started = Date.now();
+    speakLine(s.say, s.who).then((spoke) => {
+      if (this.token !== token) return;
+      actor.classList.remove("talk");
+      if (!this.playing) return;
+      // Spoke: short natural pause. Didn't speak: keep the normal reading time.
+      const wait = spoke && Date.now() - started > 800 ? 650 : Math.max(0, dur - (Date.now() - started));
+      this.timers.push(setTimeout(() => this.next(), wait));
+    });
+    // Safety net in case a browser never reports the end of speech.
+    if (this.playing) this.timers.push(setTimeout(() => { if (this.token === token) this.next(); }, dur * 2.5 + 2000));
   }
   play() {
     this.playing = true; this.q("[data-play]").textContent = "⏸ Pause";
@@ -527,10 +619,7 @@ function init() {
   $("#continueBtn").onclick = () => openLesson(currentMissionIndex());
   $("#dailyBtn").onclick = () => { state.dailyDone = dayKey(); save(); addXP(30, "daily challenge"); award("daily"); confetti(); renderDaily(); };
   $("#soundBtn").onclick = () => { state.sound = !state.sound; save(); renderHUD(); };
-  $("#voiceBtn").onclick = () => {
-    if (!("speechSynthesis" in window)) return toast("Voice isn't supported in this browser 😢");
-    state.voice = !state.voice; save(); renderHUD(); toast(state.voice ? "🗣️ Characters will talk!" : "🔇 Voices off");
-  };
+  $("#voiceBtn").onclick = openVoiceSettings;
   $$("#demoTabs button").forEach((b) => (b.onclick = () => { demoTab = b.dataset.tab; renderDemoTab(); }));
   $("#spinBtn").onclick = spin;
   $("#saveIdea").onclick = () => {

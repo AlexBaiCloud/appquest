@@ -14,7 +14,11 @@
   --shadow: 0 10px 30px rgba(0, 0, 0, .35);
 }
 * { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { margin: 0; }
+/* Grid/flex children may shrink below their content width, so wide content (code, stages) never widens the page. */
+.sheet-body > *, .grid2 > *, .grid3 > *, .lab > *, .lab-main > *, .hero > * { min-width: 0; }
+body { overflow-x: clip; }
 body {
   font-family: "Segoe UI Rounded", "SF Pro Rounded", "Nunito", "Segoe UI", system-ui, sans-serif;
   background: radial-gradient(circle at 20% 0%, #3a1f7a 0, transparent 45%),
@@ -135,7 +139,7 @@ p { line-height: 1.55; }
 
 /* Story player ("cartoon video") */
 .story { border-radius: 22px; overflow: hidden; background: #000; box-shadow: var(--shadow); }
-.stage { position: relative; aspect-ratio: 16/8; min-height: 230px; overflow: hidden; transition: background .8s; }
+.stage { position: relative; aspect-ratio: 16/8; min-height: 200px; max-height: 420px; width: 100%; overflow: hidden; transition: background .8s; }
 .stage .actor { position: absolute; bottom: 8%; left: 6%; font-size: clamp(4rem, 11vw, 8rem); animation: bob 1.8s ease-in-out infinite; filter: drop-shadow(0 10px 8px rgba(0, 0, 0, .35)); }
 .stage .actor.talk { animation: talk .35s ease-in-out infinite alternate; }
 .stage .name { position: absolute; bottom: 4%; left: 6%; background: rgba(0, 0, 0, .55); padding: 3px 10px; border-radius: 99px; font-weight: 800; font-size: .8rem; }
@@ -262,6 +266,15 @@ select, input[type=number], input[type=text] { font: inherit; }
 header { padding-top: calc(10px + env(safe-area-inset-top)); }
 main { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
 
+/* Voice settings */
+.voice-row { display: flex; gap: 10px; align-items: center; background: rgba(0, 0, 0, .2); border-radius: 14px; padding: 10px; margin: 8px 0; }
+.voice-row .vr-ic { font-size: 2rem; }
+.voice-row select { width: 100%; margin-top: 4px; padding: 8px; border-radius: 10px; border: 0; font-size: 16px; max-width: 100%; }
+.voice-on { display: flex; gap: 8px; align-items: center; justify-content: center; font-weight: 800; margin: 6px 0; }
+.voice-on input { width: 20px; height: 20px; accent-color: var(--green); }
+.voice-warn { background: rgba(0, 0, 0, .25); border-left: 4px solid var(--yellow); padding: 8px 10px; border-radius: 10px; text-align: left; }
+.modal .box { max-height: calc(100vh - 32px); overflow-y: auto; }
+
 /* Toasts, modal, confetti */
 #toasts { position: fixed; bottom: 18px; right: 18px; z-index: 90; display: grid; gap: 8px; }
 .toast { background: #fff; color: #231c55; font-weight: 900; padding: 12px 16px; border-radius: 14px; box-shadow: var(--shadow); animation: slidein .35s ease-out; }
@@ -306,6 +319,22 @@ main { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
   .stage .bubble { left: 4%; right: 4%; top: 5%; font-size: .95rem; padding: 10px 12px; }
   .stage .bubble::after { display: none; }
   .stage .actor { font-size: 4.2rem; }
+  .stage { aspect-ratio: auto; height: 300px; }
+  .stage .bubble { top: 4%; }
+  .overlay { padding: 10px 6px; }
+  .sheet { border-radius: 22px; }
+  .sheet-head { padding: 14px; gap: 10px; }
+  .sheet-head .ic { font-size: 2rem; }
+  .sheet-head h2 { font-size: 1.35rem; }
+  .sheet-body { padding: 14px; gap: 16px; }
+  .controls { gap: 6px; padding: 8px; }
+  .controls button { padding: 8px 10px; }
+  .hud { margin-left: 0; width: 100%; justify-content: space-between; gap: 6px; }
+  .xpbox { min-width: 0; flex: 1 1 140px; }
+  .chip { padding: 5px 9px; }
+  nav { padding: 10px 12px 0; gap: 6px; }
+  nav button { padding: 8px 12px; font-size: .9rem; }
+  .phone { transform: none; width: 100%; max-width: 320px; }
   .daily { flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
