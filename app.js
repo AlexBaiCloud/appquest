@@ -66,18 +66,31 @@ function voiceFor(who) {
 }
 const cleanForSpeech = (text) => text.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, "").replace(/\s+/g, " ").trim();
 // Resolves when the line has finished (or immediately if voices are off/unavailable).
+function makeUtterance(text, who) {
+  const c = CHARS[who], u = new SpeechSynthesisUtterance(cleanForSpeech(text));
+  const v = voiceFor(who);
+  if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-AU";
+  u.pitch = c.pitch; u.rate = c.rate;
+  return u;
+}
+// Only cancel when something is queued: on iPhone, cancel() right before speak() can make the new line silent.
+function stopSpeech() { if (hasTTS && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); }
+// Must run inside a tap. iPhone treats web audio as "ambient" (muted by the Silent switch) unless told it's playback.
+function unlockAudio() {
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch { /* not supported */ }
+  if (hasTTS && speechSynthesis.paused) speechSynthesis.resume();
+}
+// Speaks one line now (call from a tap). Resolves true when finished, false if it couldn't speak.
 function speakLine(text, who) {
   return new Promise((resolve) => {
     if (!state.voice || !hasTTS) return resolve(false);
-    const c = CHARS[who], u = new SpeechSynthesisUtterance(cleanForSpeech(text));
-    const v = voiceFor(who);
-    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-AU";
-    u.pitch = c.pitch; u.rate = c.rate;
+    unlockAudio();
+    const u = makeUtterance(text, who);
     let done = false;
     const finish = (ok) => { if (!done) { done = true; resolve(ok); } };
     u.onend = () => finish(true);
     u.onerror = () => finish(false);
-    speechSynthesis.cancel();
+    stopSpeech();
     speechSynthesis.speak(u);
   });
 }
@@ -289,13 +302,18 @@ class Story {
     this.q = (s) => $(s, root);
     this.q("[data-voices]").onclick = () => { this.pause(); openVoiceSettings(); };
     this.q("[data-play]").onclick = () => (this.playing ? this.pause() : this.play());
-    this.q("[data-next]").onclick = () => { sfx("click"); this.next(); };
-    this.q("[data-prev]").onclick = () => { sfx("click"); this.show(Math.max(0, this.i - 1)); };
-    this.show(0, true);
+    this.q("[data-next]").onclick = () => { sfx("click"); this.jump(this.i + 1); };
+    this.q("[data-prev]").onclick = () => { sfx("click"); this.jump(this.i - 1); };
+    this.render(0, false);
   }
-  clear() { this.token = null; this.timers.forEach(clearTimeout); this.timers.forEach(clearInterval); this.timers = []; if (hasTTS) speechSynthesis.cancel(); }
-  show(i, still) {
-    this.clear(); this.i = i;
+  clearTimers() { this.timers.forEach(clearTimeout); this.timers.forEach(clearInterval); this.timers = []; }
+  clear() { this.session = null; clearTimeout(this.watch); this.clearTimers(); stopSpeech(); }
+  estimate(s) {
+    return this.voicedNow ? Math.max(3000, (cleanForSpeech(s.say).length * 66) / CHARS[s.who].rate) : Math.max(3800, s.say.length * 62);
+  }
+  // Draws scene i. animate=true types the text out; returns the scene's expected duration.
+  render(i, animate) {
+    this.clearTimers(); this.i = i;
     const s = this.scenes[i], c = CHARS[s.who];
     const actor = this.q(".actor"), bubble = this.q(".bubble");
     actor.textContent = c.emoji; this.q(".name").textContent = c.name;
@@ -307,47 +325,89 @@ class Story {
       d.style.left = 40 + ((k * 23 + i * 11) % 52) + "%"; d.style.bottom = 8 + ((k * 17) % 30) + "%"; d.style.animationDelay = k * 0.4 + "s";
       props.appendChild(d);
     });
-    const voiced = state.voice && hasTTS;
-    // Estimated speaking time keeps the progress bar roughly in step with the voice.
-    const dur = voiced ? Math.max(3000, (cleanForSpeech(s.say).length * 66) / c.rate) : Math.max(3800, s.say.length * 62);
+    const dur = this.estimate(s);
     $$(".segs i", this.root).forEach((seg, k) => {
-      seg.className = k < i ? "on" : k === i && this.playing ? "now" : "";
-      if (k === i && this.playing) seg.style.animationDuration = dur + "ms";
+      seg.className = k < i ? "on" : k === i && this.playing && animate ? "now" : "";
+      if (k === i) seg.style.animationDuration = dur + "ms";
     });
-    if (still) { bubble.textContent = s.say; return; }
-    // typewriter, paced to roughly match the voice
+    if (!animate) { bubble.textContent = s.say; actor.classList.remove("talk"); return dur; }
     bubble.textContent = ""; actor.classList.add("talk");
     let n = 0;
-    const step = voiced ? Math.max(1, Math.round(s.say.length / (dur / 40))) : 2;
+    const step = Math.max(1, Math.round(s.say.length / (dur / 40)));
     const tw = setInterval(() => {
       n += step; bubble.innerHTML = escapeHTML(s.say.slice(0, n)) + '<span class="cursor"></span>';
-      if (n >= s.say.length) { clearInterval(tw); bubble.textContent = s.say; if (!voiced) actor.classList.remove("talk"); }
+      if (n >= s.say.length) { clearInterval(tw); bubble.textContent = s.say; if (!this.voicedNow) actor.classList.remove("talk"); }
     }, 40);
     this.timers.push(tw);
-    const token = (this.token = {});
-    const started = Date.now();
-    speakLine(s.say, s.who).then((spoke) => {
-      if (this.token !== token) return;
-      actor.classList.remove("talk");
-      if (!this.playing) return;
-      // Spoke: short natural pause. Didn't speak: keep the normal reading time.
-      const wait = spoke && Date.now() - started > 800 ? 650 : Math.max(0, dur - (Date.now() - started));
-      this.timers.push(setTimeout(() => this.next(), wait));
+    return dur;
+  }
+  // Plays from scene `from`. Called from a tap: iPhone only allows speech that starts inside a tap,
+  // so every remaining line is queued right now and each scene appears when its line starts.
+  start(from) {
+    this.clear();
+    this.playing = true; this.ended = false; this.q("[data-play]").textContent = "⏸ Pause";
+    const session = (this.session = {});
+    this.voicedNow = state.voice && hasTTS;
+    if (!this.voicedNow) return this.autoplaySilent(from, session);
+    unlockAudio();
+    let started = false;
+    const last = this.scenes.length - 1;
+    this.scenes.slice(from).forEach((s, k) => {
+      const idx = from + k, u = makeUtterance(s.say, s.who);
+      let t0 = 0;
+      u.onstart = () => { if (this.session !== session) return; started = true; t0 = Date.now(); clearTimeout(this.watch); this.render(idx, true); };
+      u.onend = () => {
+        if (this.session !== session) return;
+        // A line that "finishes" far faster than it could be spoken means the device isn't really talking.
+        if (Date.now() - t0 < this.estimate(s) * 0.25) return this.goSilent(idx);
+        this.q(".actor").classList.remove("talk");
+        if (idx === last) this.timers.push(setTimeout(() => this.session === session && this.finish(), 700));
+      };
+      u.onerror = (e) => {
+        if (this.session !== session || e.error === "interrupted" || e.error === "canceled") return;
+        this.goSilent(idx);
+      };
+      speechSynthesis.speak(u);
     });
-    // Safety net in case a browser never reports the end of speech.
-    if (this.playing) this.timers.push(setTimeout(() => { if (this.token === token) this.next(); }, dur * 2.5 + 2000));
+    this.render(from, false);
+    // Some devices accept the speech but never play it (muted, no voice). Don't leave the cartoon stuck.
+    this.watch = setTimeout(() => { if (this.session === session && !started) this.goSilent(from); }, 5000);
   }
-  play() {
-    this.playing = true; this.q("[data-play]").textContent = "⏸ Pause";
-    if (this.i >= this.scenes.length - 1 && this.ended) this.i = 0;
-    this.ended = false; this.show(this.i);
+  goSilent(from) {
+    this.clear();
+    this.voicedNow = false;
+    if (!this.noticeShown) {
+      this.noticeShown = true;
+      toast("🔇 No voice? Check the Silent switch and volume, or tap 🎙️ to pick a voice.");
+    }
+    this.playing = true;
+    this.autoplaySilent(from, (this.session = {}));
   }
-  pause() { this.playing = false; this.clear(); this.q("[data-play]").textContent = "▶ Play"; this.show(this.i, true); }
-  next() {
-    if (this.i < this.scenes.length - 1) return this.show(this.i + 1);
+  autoplaySilent(i, session) {
+    const dur = this.render(i, true);
+    this.timers.push(setTimeout(() => {
+      if (this.session !== session) return;
+      if (i < this.scenes.length - 1) this.autoplaySilent(i + 1, session); else this.finish();
+    }, dur));
+  }
+  play() { this.start(this.ended ? 0 : this.i); }
+  pause() { this.playing = false; this.clear(); this.q("[data-play]").textContent = "▶ Play"; this.render(this.i, false); }
+  // Prev/next buttons: keep playing from the new scene, or speak just that line when paused.
+  jump(i) {
+    if (i < 0) i = 0;
+    if (i > this.scenes.length - 1) return this.finish();
+    if (this.playing) return this.start(i);
+    this.clear(); this.ended = false;
+    this.voicedNow = state.voice && hasTTS;
+    this.render(i, true);
+    const s = this.scenes[i];
+    if (this.voicedNow) speakLine(s.say, s.who).then(() => { if (this.i === i) this.q(".actor").classList.remove("talk"); });
+  }
+  finish() {
     this.playing = false; this.ended = true; this.clear();
     this.q("[data-play]").textContent = "🔁 Replay";
     $$(".segs i", this.root).forEach((s) => (s.className = "on"));
+    this.q(".actor").classList.remove("talk");
     this.onEnd && this.onEnd();
   }
   destroy() { this.clear(); }
