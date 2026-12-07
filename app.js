@@ -7,13 +7,15 @@ const LEVELS = ["Rookie Dreamer", "Idea Spark", "Code Cadet", "Bug Hunter", "Pix
 
 const fresh = () => ({
   xp: 0, coins: 0, completed: [], steps: {}, quiz: {}, watched: [], badges: [], ideas: [], demos: [],
-  best: 0, trees: 0, streak: 0, lastDay: null, dailyDone: null, sound: true, voice: true, voiceV2: true, voiceMap: {}, moneyUsed: false,
+  best: 0, trees: 0, streak: 0, lastDay: null, dailyDone: null, sound: true, voice: true, voiceOnce: true, voiceMap: {}, moneyUsed: false,
 });
 function load() {
   try {
-    const s = { ...fresh(), ...JSON.parse(localStorage.getItem(STORE) || "{}") };
-    // Aussie voices were added later: switch them on once for existing players.
-    if (!s.voiceV2) { s.voice = true; s.voiceV2 = true; }
+    const saved = JSON.parse(localStorage.getItem(STORE) || "{}");
+    const s = { ...fresh(), ...saved };
+    // Aussie voices were added after launch: switch them on once for players whose saved progress had them off.
+    // Check the saved data itself (not the merged defaults), or this would never run.
+    if (!saved.voiceOnce) { s.voice = true; s.voiceOnce = true; }
     return s;
   } catch { return fresh(); }
 }
@@ -348,7 +350,13 @@ class Story {
     this.playing = true; this.ended = false; this.q("[data-play]").textContent = "⏸ Pause";
     const session = (this.session = {});
     this.voicedNow = state.voice && hasTTS;
-    if (!this.voicedNow) return this.autoplaySilent(from, session);
+    if (!this.voicedNow) {
+      if (!this.noticeShown) {
+        this.noticeShown = true;
+        toast(hasTTS ? "🔇 Voices are off. Tap 🎙️ to switch them on." : "🔇 This browser can't speak. Try Safari or Microsoft Edge.");
+      }
+      return this.autoplaySilent(from, session);
+    }
     unlockAudio();
     let started = false;
     const last = this.scenes.length - 1;
