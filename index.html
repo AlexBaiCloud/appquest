@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>AppQuest Academy · Build and sell your first iPhone app</title>
+  <meta name="description" content="A playful, step-by-step quest for young creators to build an iPhone app with AI and publish it on the App Store.">
+  <meta name="theme-color" content="#120f2e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AppQuest">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <div class="logo"><span class="big">🐨</span> App<em>Quest</em> Academy</div>
+    <div class="hud">
+      <div class="xpbox" title="Experience points">
+        <div class="lvl"><span id="lvlName">Lv 1</span><span id="xpText">0 XP</span></div>
+        <div class="bar"><i id="xpBar"></i></div>
+      </div>
+      <span class="chip" title="Coins">🪙 <span id="coins">0</span></span>
+      <span class="chip" title="Daily streak">🔥 <span id="streak">0</span></span>
+      <button class="toggle" id="soundBtn" aria-pressed="true" title="Sound effects">🔊</button>
+      <button class="toggle" id="voiceBtn" aria-pressed="false" title="Character voices">🗣️</button>
+    </div>
+  </header>
+
+  <nav aria-label="Sections">
+    <button data-view="quest" class="active">🗺️ Quest Map</button>
+    <button data-view="lab">📱 Demo App Lab</button>
+    <button data-view="ideas">🎰 Idea Machine</button>
+    <button data-view="money">💰 Money Maker</button>
+    <button data-view="trophies">🏆 Trophy Room</button>
+  </nav>
+
+  <main>
+    <!-- Quest map -->
+    <section id="quest">
+      <div class="hero">
+        <div>
+          <h1>Build your first iPhone app, <i>on your iPhone</i>, with AI, and put it on the App Store 🚀</h1>
+          <p>No Mac needed. 10 bite-sized missions, cartoon lessons, real Apple videos, playable sample apps, and an AI sidekick that builds the app <i>with</i> you. No coding experience needed.</p>
+          <div class="row">
+            <button class="btn" id="continueBtn">▶ Start Mission 1</button>
+            <span class="chip" id="mapProgress">0/10 missions complete</span>
+          </div>
+        </div>
+        <div class="cast" aria-hidden="true">
+          <div class="c">🦘</div><div class="c">🐨</div><div class="c">🤖</div>
+          <div class="tip" id="heroTip">Kip: Small app + finished = WIN! 🐨</div>
+        </div>
+      </div>
+
+      <div class="card setup">
+        <h2>🎒 What you need</h2>
+        <div class="grid3">
+          <div class="route main-route"><span class="tag">MAIN ROUTE</span><h3>📱 Just your iPhone</h3>
+            <p>An <b>AI app-builder app</b> (e.g. Vibecode or Rork) turns your words into a real native app. Cloud computers do the heavy building, and you preview, install and publish from your phone.</p>
+            <p class="muted">Typical cost: first build free on some apps, then about US$20/month to publish. Set it up with a parent.</p></div>
+          <div class="route"><span class="tag" style="background:var(--blue)">BONUS</span><h3>📲 Got an iPad?</h3>
+            <p>Apple's free <b>Swift Playground</b> app lets you build SwiftUI apps on iPad and submit them to App Store Connect. It doesn't run on iPhone.</p></div>
+          <div class="route"><span class="tag" style="background:var(--green);color:#053">LATER</span><h3>💻 One day, a Mac</h3>
+            <p>Pros use <b>Xcode</b> (free on Mac). Everything you learn here, like prompts, SwiftUI and publishing, carries straight over.</p></div>
+        </div>
+        <p class="muted" style="margin-bottom:0">🎟️ To publish on the App Store, an adult (parent or guardian) joins the <b>Apple Developer Program</b> (US$99/yr, about A$149) right from the Apple Developer app on iPhone.</p>
+      </div>
+
+      <div class="card daily">
+        <span class="big">🎯</span>
+        <div style="flex:1"><b>Daily challenge</b><div id="dailyText"></div></div>
+        <button class="btn alt" id="dailyBtn">I did it! +30 XP</button>
+      </div>
+
+      <div class="map">
+        <h2>🗺️ Your quest to the App Store</h2>
+        <p class="muted">Each mission unlocks the next. Watch the cartoon, tick the steps, beat the boss question, open the mystery chest!</p>
+        <div class="nodes" id="nodes"></div>
+      </div>
+
+      <div class="grid3">
+        <div class="card"><h3>🦘 Play first</h3><p class="muted">Try 5 sample apps in the Demo Lab: a game, a homework tracker, a focus timer, a sun-safety buddy and a bill splitter. Then build your own on iPhone.</p></div>
+        <div class="card"><h3>🤖 Build with AI</h3><p class="muted">Every lesson has a copy-ready prompt to paste into your AI builder app or a chat app (ChatGPT, Claude, Copilot).</p></div>
+        <div class="card"><h3>👨‍👩‍👧 Safe and real</h3><p class="muted">Under 18? A parent or guardian holds the Apple Developer account and sells with you. Never share passwords with AI.</p></div>
+      </div>
+    </section>
+
+    <!-- Demo lab -->
+    <section id="lab" class="hidden">
+      <h2>📱 Demo App Lab <span class="chip" id="demoCount" style="display:inline-flex;font-size:.9rem">0/5 tried</span></h2>
+      <p class="muted">Play each app live, then peek behind the curtain: build steps, real SwiftUI code, and the AI prompt that makes it.</p>
+      <div class="lab">
+        <div class="demo-list" id="demoList"></div>
+        <div class="lab-main">
+          <div class="phone"><div class="screen"><div class="sb"><span>9:41</span><span>📶 🔋</span></div><div class="appbody" id="appbody"></div></div></div>
+          <div>
+            <h3 id="demoTitle"></h3>
+            <div class="tabs" id="demoTabs">
+              <button data-tab="play" class="active">▶ Play</button>
+              <button data-tab="prompt">🤖 AI builder prompt</button>
+              <button data-tab="steps">🪜 Build on iPhone</button>
+              <button data-tab="code">💻 Peek at code</button>
+            </div>
+            <div id="demoPanel"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Idea machine -->
+    <section id="ideas" class="hidden">
+      <div class="grid2">
+        <div class="card">
+          <h2>🎰 The Idea Machine</h2>
+          <p class="muted">Stuck for an idea? Spin! Mix WHO, PROBLEM and TWIST into your next app.</p>
+          <div class="reels">
+            <div class="reel"><small>Who</small><span>Year 9 students</span></div>
+            <div class="reel"><small>Problem</small><span>forget homework</span></div>
+            <div class="reel"><small>Twist</small><span>with a pet that levels up</span></div>
+          </div>
+          <button class="btn" id="spinBtn" style="width:100%;font-size:1.2rem">🎰 SPIN!</button>
+          <p class="idea-out" id="ideaOut" aria-live="polite"></p>
+          <div id="ideaActions" class="hidden">
+            <div class="prompt"><p id="ideaPrompt"></p></div>
+            <div class="row" style="margin-top:10px">
+              <button class="btn small alt" id="copyIdea">Copy AI prompt</button>
+              <button class="btn small" id="saveIdea">📒 Save idea (+15 XP)</button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>📒 My idea notebook</h2>
+          <ul class="notebook" id="notebook" style="padding:0"></ul>
+          <p class="muted">Tip from Kip 🐨: the best ideas solve a problem <b>you</b> actually have. Ask friends which one they'd download!</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Money maker -->
+    <section id="money" class="hidden">
+      <div class="grid2">
+        <div class="card">
+          <h2>💰 Money Maker simulator</h2>
+          <p class="muted">See how app earnings work. Play with the sliders!</p>
+          <label class="f">Business model</label>
+          <div class="seg">
+            <button class="active" data-model="paid">💵 Paid app</button>
+            <button data-model="freemium">🆓 Free + upgrade</button>
+          </div>
+          <label class="f" for="price">Price (A$, incl. GST)</label>
+          <select id="price" class="ios-input">
+            <option value="0.99">$0.99</option><option value="1.99" selected>$1.99</option><option value="2.99">$2.99</option><option value="4.99">$4.99</option><option value="9.99">$9.99</option>
+          </select>
+          <label class="f" for="downloads">Downloads per month: <span id="dlOut">100</span></label>
+          <input type="range" id="downloads" min="10" max="10000" step="10" value="100">
+          <div id="convWrap" class="hidden">
+            <label class="f" for="conv">Users who buy the upgrade: <span id="convOut">4%</span></label>
+            <input type="range" id="conv" min="1" max="15" value="4">
+          </div>
+          <label class="f" for="tool">AI builder subscription: <span id="toolOut">A$31/month</span></label>
+          <input type="range" id="tool" min="0" max="90" step="1" value="31">
+          <p class="muted" style="font-size:.8rem;margin:4px 0 0">About US$20 ≈ A$31/month. Slide to 0 if you cancel it after launch.</p>
+        </div>
+        <div class="card">
+          <div class="muted" id="buyersOut"></div>
+          <div class="muted" style="margin-top:10px">You'd earn about <b>per month</b></div>
+          <div class="money-out" id="mOut">$0</div>
+          <div class="muted">Per year, after the A$149 developer fee and your AI builder cost</div>
+          <div class="money-out" id="yOut" style="color:var(--yellow)">$0</div>
+          <div class="fun" id="funOut"></div>
+          <p class="muted" style="font-size:.85rem;margin-top:14px">How it's calculated: Australian prices include 10% GST (Apple pays it for you), then Apple keeps 15% under the Small Business Program. <b>This is just a game.</b> Most apps start small, and earnings aren't guaranteed. Great apps grow through updates, reviews and sharing. Income may need to be declared for tax, so ask a parent.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Trophies -->
+    <section id="trophies" class="hidden">
+      <h2>🏆 Trophy Room</h2>
+      <div class="stats">
+        <div class="stat"><b id="stXP">0</b>XP</div>
+        <div class="stat"><b id="stM">0/10</b>Missions</div>
+        <div class="stat"><b id="stB">0</b>Badges</div>
+        <div class="stat"><b id="stBest">0</b>Roo Rush best</div>
+      </div>
+      <h3 style="margin-top:22px">Badges</h3>
+      <div class="badges" id="badgeGrid"></div>
+      <p style="margin-top:24px"><button class="btn ghost small" id="resetBtn">↺ Reset progress</button></p>
+    </section>
+  </main>
+
+  <div id="installBar" class="install-bar hidden" role="region" aria-label="Install the app">
+    <span class="big">📲</span>
+    <div style="flex:1"><b>Put AppQuest on your Home Screen!</b><div id="installHow"></div></div>
+    <button class="btn small" id="installBtn">Install</button>
+    <button class="toggle" id="installClose" aria-label="Dismiss">✕</button>
+  </div>
+
+  <div id="lesson" class="overlay hidden"></div>
+  <div id="toasts" aria-live="polite"></div>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+
+  <script src="data.js"></script>
+  <script src="demos.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

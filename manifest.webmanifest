@@ -1,0 +1,16 @@
+{
+  "name": "AppQuest Academy",
+  "short_name": "AppQuest",
+  "description": "Build and sell your first iPhone app with AI: step-by-step missions, cartoon lessons and playable demo apps.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#120f2e",
+  "theme_color": "#120f2e",
+  "lang": "en-AU",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
