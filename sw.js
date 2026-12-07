@@ -1,6 +1,6 @@
 // Offline support: cache the app shell so AppQuest works without internet once installed.
 // Bump VERSION whenever app files change so devices pick up the update.
-const VERSION = "appquest-v7";
+const VERSION = "appquest-v8";
 const FILES = [
   "./",
   "./index.html",
@@ -16,7 +16,18 @@ const FILES = [
 ];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(VERSION)
+      .then(async (c) => {
+        await c.addAll(FILES);
+        // Also save every recorded voice clip so the cartoons talk offline.
+        try {
+          const list = await (await fetch("./audio/manifest.json", { cache: "no-store" })).json();
+          await c.addAll(["./audio/manifest.js", ...list.files.map((f) => "./" + f)]);
+        } catch { /* no recordings yet */ }
+      })
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", (e) => {
@@ -32,6 +43,14 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
+  // Voice clips never change (their names come from their words), so serve them from the cache first.
+  if (url.pathname.includes("/audio/") && url.pathname.endsWith(".mp3")) {
+    e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || fetch(e.request).then((res) => {
+      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
+      return res;
+    })));
+    return;
+  }
   e.respondWith(
     fetch(e.request)
       .then((res) => {

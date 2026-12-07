@@ -54,7 +54,7 @@ const MISSIONS = [
     id: "m3", icon: "🤖", title: "AI Sidekick", sub: "Describe apps like a pro", bg: "bg-night", badge: "prompter",
     scenes: [
       { who: "byte", say: "I build exactly what you describe, {nick}, so be clear! Tell me the Screen, the Actions, the Style, and the Rules.", props: ["📱", "👆", "🎨", "📏"] },
-      { who: "roo", say: "So {nick} shouldn't just type 'make me a cool app'?", props: ["🤔"] },
+      { who: "roo", say: "{nick}, so we shouldn't just type 'make me a cool app'?", props: ["🤔"] },
       { who: "byte", say: "Exactly! Try this, {nick}: 'One screen with a big Boost button. When I tap it, show a random motivational message. Purple and yellow, big rounded text.'", props: ["✅"] },
       { who: "kip", say: "Golden rule, {name}: change ONE thing at a time, then test. And never type passwords, your full name or address into AI.", props: ["1️⃣", "🔐"] },
     ],
@@ -164,7 +164,7 @@ struct ContentView: View {
       { who: "roo", say: "{nick}, help! When I tap Start, my timer goes BACKWARDS! 😱", props: ["⏱️", "🐛"] },
       { who: "byte", say: "No worries, {nick}. Tell me exactly: what you tapped, what happened, and what you expected. A screenshot or screen recording helps!", props: ["📋", "🎥"] },
       { who: "kip", say: "Then test it on your real iPhone, {nick}. Later, TestFlight lets your friends install and test it too.", props: ["📱", "✈️"] },
-      { who: "roo", say: "So every bug {nick} finds is basically XP. Got it! 🐛➡️🏆", props: ["🏆"] },
+      { who: "roo", say: "{nick}, every bug we find is basically XP. Got it! 🐛➡️🏆", props: ["🏆"] },
     ],
     steps: [
       "Test every button in the preview. Write bugs in <b>Notes</b>.",
@@ -202,7 +202,7 @@ struct ContentView: View {
     id: "m8", icon: "🎟️", title: "Join the Pros", sub: "Apple Developer Program", bg: "bg-office", badge: "pro",
     scenes: [
       { who: "kip", say: "{name}, to publish on the App Store you join the Apple Developer Program: US$99 a year, about A$149 in Australia.", props: ["🎟️", "💳"] },
-      { who: "roo", say: "But {nick} and I are still kids...", props: ["🙋"] },
+      { who: "roo", say: "But {nick}, we're still kids...", props: ["🙋"] },
       { who: "kip", say: "The account holder must be an adult (18 in Australia). So Mum or Dad enrols and becomes the seller, and you build the app, {nick}. Teamwork!", props: ["👨‍👩‍👧", "🤝"] },
       { who: "byte", say: "And here's the best bit, {nick}: they can enrol right on an iPhone with Apple's free Apple Developer app!", props: ["📱", "✅"] },
     ],
@@ -226,7 +226,7 @@ struct ContentView: View {
     scenes: [
       { who: "kip", say: "Launch day, {name}! In your AI builder, tap Publish, then App Store. Connect the developer account and confirm your app's ID.", props: ["🚀", "🔗"] },
       { who: "byte", say: "The builder builds, signs and uploads your app to Apple, {nick}. Some builders submit it for review too!", props: ["📦", "⬆️"] },
-      { who: "roo", say: "Then {nick} finishes the listing: screenshots, description, privacy policy and age rating. You can do it in Safari on your phone!", props: ["📸", "🔏"] },
+      { who: "roo", say: "Then, {nick}, you finish the listing: screenshots, description, privacy policy and age rating. You can do it in Safari on your phone!", props: ["📸", "🔏"] },
       { who: "kip", say: "Apple reviews most apps within a day or two. Rejected? Read the note, fix it, resubmit. Totally normal, {nick}!", props: ["⏳", "✅"] },
     ],
     steps: [
@@ -319,3 +319,18 @@ const IDEA_REELS = {
   problem: ["forget homework", "zone out in meetings", "lose track of pocket money", "forget sunscreen", "can't decide what's for lunch", "get bored on the bus", "forget to drink water", "need study breaks", "forget training times", "struggle to split bills"],
   twist: ["with a pet that levels up", "as a 30-second game", "with emoji rewards", "with a countdown timer", "with daily streaks", "in neon dark mode", "with a daily surprise", "with a silly voice", "with Aussie slang", "with a friend leaderboard"],
 };
+
+// ---------- Recorded voices ----------
+// Shared by the app and installer/make-voices.js, so both agree on which audio file belongs to which line.
+// Each whole line is one recording. The standard recording says "mate" in place of names; an optional
+// personal recording (audio/names/) says the player's actual names.
+const cleanSpeech = (t) => String(t).replace(/[\u{1F000}-\u{1FAFF}\u{2190}-\u{21FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu, "").replace(/\s+/g, " ").trim();
+const speechText = (text, nick, name) => cleanSpeech(String(text).replace(/\{nick\}/g, nick || name || "mate").replace(/\{name\}/g, name || nick || "mate"));
+const hasNames = (text) => /\{nick\}|\{name\}/.test(text);
+// Stable file name from the character + words (FNV-1a hash), so changed lines get new recordings automatically.
+function clipName(who, text) {
+  let h = 0x811c9dc5;
+  const s = who + "|" + text;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return `${who}-${h.toString(16).padStart(8, "0")}`;
+}

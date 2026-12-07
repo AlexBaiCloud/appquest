@@ -272,6 +272,12 @@ main { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
 .name-field input { font-size: 16px; padding: 10px 12px; border-radius: 12px; border: 0; color: #111; }
 .name-card .row { align-items: flex-end; }
 
+.voice-mode { display: grid; gap: 8px; text-align: left; margin: 10px 0; }
+.voice-mode label { display: flex; gap: 8px; align-items: flex-start; background: rgba(0, 0, 0, .2); padding: 10px; border-radius: 12px; cursor: pointer; }
+.voice-mode input { width: 20px; height: 20px; flex: none; accent-color: var(--green); margin-top: 2px; }
+.voice-mode small { display: block; color: var(--muted); }
+.voice-row select.hidden { display: none !important; }
+
 /* Voice settings */
 .voice-row { display: flex; gap: 10px; align-items: center; background: rgba(0, 0, 0, .2); border-radius: 14px; padding: 10px; margin: 8px 0; }
 .voice-row .vr-ic { font-size: 2rem; }

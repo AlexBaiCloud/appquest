@@ -112,6 +112,42 @@ function speakLine(text, who) {
     speechSynthesis.speak(u);
   });
 }
+/* ---------- Recorded studio voices (audio files) ---------- */
+// iPhone reliably plays normal audio files (even in Home Screen apps and with the Silent switch on),
+// unlike its built-in speech. installer/make-voices.js records every line; audio/manifest.js lists them.
+const voiceFiles = new Set(window.VOICE_FILES || []);
+const useStudio = () => state.voiceMode !== "device" && voiceFiles.size > 0;
+// Personal recording (says his names) if one exists, otherwise the standard one (says "mate").
+function clipFor(who, text) {
+  if (hasNames(text) && (state.nick || state.name)) {
+    const personal = `audio/names/${clipName(who, speechText(text, state.nick, state.name))}.mp3`;
+    if (voiceFiles.has(personal)) return personal;
+  }
+  const standard = `audio/${clipName(who, speechText(text))}.mp3`;
+  return voiceFiles.has(standard) ? standard : null;
+}
+const voicePlayer = typeof Audio !== "undefined" ? new Audio() : null;
+if (voicePlayer) { voicePlayer.preload = "auto"; voicePlayer.setAttribute("playsinline", ""); }
+let clipToken = null;
+// Plays one clip; resolves true when finished, false if it couldn't play. The first call must come from a tap.
+function playClip(url) {
+  const tok = (clipToken = {});
+  return new Promise((resolve) => {
+    if (!voicePlayer || !url) return resolve(false);
+    voicePlayer.onended = () => { if (clipToken === tok) resolve(true); };
+    voicePlayer.onerror = () => { if (clipToken === tok) resolve(false); };
+    voicePlayer.src = url;
+    const p = voicePlayer.play();
+    if (p && p.catch) p.catch(() => { if (clipToken === tok) resolve(false); });
+  });
+}
+function stopClip() { clipToken = null; if (voicePlayer && !voicePlayer.paused) voicePlayer.pause(); }
+// Speak a line with the best available voice (used by test buttons and paused prev/next).
+function sayLine(text, who) {
+  const url = useStudio() && clipFor(who, text);
+  return url ? playClip(url) : speakLine(text, who);
+}
+
 function voiceHelp() {
   const ua = navigator.userAgent;
   if (IS_IOS) return "To change the iPhone voice: Settings → Accessibility → Spoken Content → Voices → English → choose <b>Karen</b> or <b>Lee</b> (Australia) and download the <b>Enhanced</b> or <b>Premium</b> version. AppQuest uses it automatically.";
@@ -122,8 +158,8 @@ function voiceHelp() {
   return "Install an English (Australia) voice in your device's speech settings.";
 }
 function openVoiceSettings() {
-  if (!hasTTS) return toast("Voices aren't supported in this browser 😢");
-  loadVoices();
+  if (!hasTTS && !voiceFiles.size) return toast("Voices aren't supported in this browser 😢");
+  if (hasTTS) loadVoices();
   const au = aussieVoices(), others = allVoices.filter((v) => /^en/i.test(v.lang) && !isAussie(v));
   const opt = (v, sel) => `<option value="${escapeHTML(v.name)}" ${sel ? "selected" : ""}>${isAussie(v) ? "🇦🇺 " : ""}${escapeHTML(v.name)}</option>`;
   const sys = allVoices.find((v) => v.default);
@@ -139,16 +175,29 @@ function openVoiceSettings() {
   const status = IS_IOS
     ? `<p class="muted">Using your iPhone's own voice by default (Settings → Accessibility → Spoken Content). ${au.length ? `You can also pick one of ${au.length} Aussie voice${au.length > 1 ? "s" : ""} 🇦🇺 below.` : ""}</p>`
     : au.length ? `<p class="muted">Found ${au.length} Aussie voice${au.length > 1 ? "s" : ""} on this device 🇦🇺</p>` : `<p class="voice-warn">No Australian voice found on this device yet, so a different English voice is used.</p>`;
+  const studio = voiceFiles.size > 0;
+  const modeBox = studio ? `<div class="voice-mode">
+      <label><input type="radio" name="vmode" value="studio" ${useStudio() ? "checked" : ""}> 🎧 <b>Studio Aussie voices</b> <small>(recommended: Kip = William, Ruby = Natasha, works on every iPhone)</small></label>
+      <label><input type="radio" name="vmode" value="device" ${useStudio() ? "" : "checked"}> 📱 Device voices <small>(uses this ${IS_IOS ? "iPhone" : "device"}'s speech settings)</small></label>
+    </div>` : "";
   modal(`<span class="big">🎙️</span><h2>Aussie voices</h2>
     <label class="voice-on"><input type="checkbox" data-on ${state.voice ? "checked" : ""}> Characters talk out loud</label>
-    ${status}
+    ${modeBox}
+    <div data-devbox class="${useStudio() ? "hidden" : ""}">${hasTTS ? status : ""}</div>
     ${rows}
-    <p class="muted" style="font-size:.85rem">💡 ${voiceHelp()}</p>
-    <div class="row" style="justify-content:center"><button class="btn ghost small" data-reset>${IS_IOS ? "Use iPhone voice" : "Auto-pick best"}</button><button class="btn" data-close>Done</button></div>`,
+    <p class="muted ${useStudio() ? "hidden" : ""}" data-devhelp style="font-size:.85rem">💡 ${voiceHelp()}</p>
+    <div class="row" style="justify-content:center"><button class="btn ghost small ${useStudio() ? "hidden" : ""}" data-reset>${IS_IOS ? "Use iPhone voice" : "Auto-pick best"}</button><button class="btn" data-close>Done</button></div>`,
   (m) => {
+    const syncMode = () => {
+      const dev = !useStudio();
+      $$("select[data-who]", m).forEach((s) => s.classList.toggle("hidden", !dev || !hasTTS));
+      ["[data-devbox]", "[data-devhelp]", "[data-reset]"].forEach((q) => $(q, m).classList.toggle("hidden", !dev));
+    };
+    syncMode();
+    $$("input[name=vmode]", m).forEach((r) => (r.onchange = () => { state.voiceMode = r.value; save(); syncMode(); }));
     $("[data-on]", m).onchange = (e) => { state.voice = e.target.checked; save(); renderHUD(); };
     $$("select[data-who]", m).forEach((s) => (s.onchange = () => { state.voiceMap = { ...(state.voiceMap || {}), [s.dataset.who]: s.value }; save(); speakLine(CHARS[s.dataset.who].sample, s.dataset.who); }));
-    $$("[data-test]", m).forEach((b) => (b.onclick = () => { const was = state.voice; state.voice = true; speakLine(CHARS[b.dataset.test].sample, b.dataset.test); state.voice = was; }));
+    $$("[data-test]", m).forEach((b) => (b.onclick = () => { const was = state.voice; state.voice = true; sayLine(CHARS[b.dataset.test].sample, b.dataset.test); state.voice = was; }));
     $("[data-reset]", m).onclick = () => {
       state.voiceMap = {}; save();
       $$("select[data-who]", m).forEach((s) => { const v = voiceFor(s.dataset.who); s.value = v ? v.name : DEVICE_VOICE; });
@@ -332,7 +381,7 @@ class Story {
     this.render(0, false);
   }
   clearTimers() { this.timers.forEach(clearTimeout); this.timers.forEach(clearInterval); this.timers = []; }
-  clear() { this.session = null; clearTimeout(this.watch); this.clearTimers(); stopSpeech(); }
+  clear() { this.session = null; clearTimeout(this.watch); this.clearTimers(); stopSpeech(); stopClip(); }
   estimate(s) {
     return this.voicedNow ? Math.max(3000, (cleanForSpeech(P(s.say)).length * 66) / CHARS[s.who].rate) : Math.max(3800, P(s.say).length * 62);
   }
@@ -373,14 +422,15 @@ class Story {
     this.clear();
     this.playing = true; this.ended = false; this.q("[data-play]").textContent = "⏸ Pause";
     const session = (this.session = {});
-    this.voicedNow = state.voice && hasTTS;
+    this.voicedNow = state.voice && (useStudio() || hasTTS);
     if (!this.voicedNow) {
       if (!this.noticeShown) {
         this.noticeShown = true;
-        toast(hasTTS ? "🔇 Voices are off. Tap 🎙️ to switch them on." : "🔇 This browser can't speak. Try Safari or Microsoft Edge.");
+        toast(hasTTS || voiceFiles.size ? "🔇 Voices are off. Tap 🎙️ to switch them on." : "🔇 This browser can't speak. Try Safari or Microsoft Edge.");
       }
       return this.autoplaySilent(from, session);
     }
+    if (useStudio()) return this.playRecorded(from, session);
     unlockAudio();
     let started = false;
     const last = this.scenes.length - 1;
@@ -404,6 +454,24 @@ class Story {
     this.render(from, false);
     // Some devices accept the speech but never play it (muted, no voice). Don't leave the cartoon stuck.
     this.watch = setTimeout(() => { if (this.session === session && !started) this.goSilent(from); }, 5000);
+  }
+  // Plays the studio recording for scene i, then moves on. The first clip starts inside the Play tap,
+  // which unlocks the audio player on iPhone so the following clips can play automatically.
+  playRecorded(i, session) {
+    const s = this.scenes[i], url = clipFor(s.who, s.say);
+    const dur = this.render(i, true);
+    const next = (wait) => this.timers.push(setTimeout(() => {
+      if (this.session !== session) return;
+      if (i < this.scenes.length - 1) this.playRecorded(i + 1, session); else this.finish();
+    }, wait));
+    if (!url) return next(dur); // no recording for this line: show it at reading speed
+    playClip(url).then((ok) => {
+      if (this.session !== session) return;
+      this.q(".actor").classList.remove("talk");
+      if (ok) return next(450);
+      // Couldn't play (blocked or missing file): carry on silently from here.
+      this.goSilent(i);
+    });
   }
   goSilent(from) {
     this.clear();
@@ -430,10 +498,10 @@ class Story {
     if (i > this.scenes.length - 1) return this.finish();
     if (this.playing) return this.start(i);
     this.clear(); this.ended = false;
-    this.voicedNow = state.voice && hasTTS;
+    this.voicedNow = state.voice && (useStudio() || hasTTS);
     this.render(i, true);
     const s = this.scenes[i];
-    if (this.voicedNow) speakLine(s.say, s.who).then(() => { if (this.i === i) this.q(".actor").classList.remove("talk"); });
+    if (this.voicedNow) sayLine(s.say, s.who).then(() => { if (this.i === i) this.q(".actor").classList.remove("talk"); });
   }
   finish() {
     this.playing = false; this.ended = true; this.clear();
